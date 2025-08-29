@@ -10,14 +10,21 @@ using WinFormsTimer = System.Windows.Forms.Timer;
 
 namespace TerminalSelfWriter
 {
+    /// <summary>
+    /// Main entry point and screensaver logic.
+    /// </summary>
     internal static class Program
     {
         [STAThread]
         private static void Main(string[] args)
+    /// <summary>
+    /// Application entry point. Handles command-line arguments for screensaver, preview, and configuration.
+    /// </summary>
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            // If no arguments, run screensaver
             if (args.Length == 0)
             {
                 RunScreensaver();
@@ -25,6 +32,7 @@ namespace TerminalSelfWriter
             }
 
             string arg0 = args[0].Trim().ToLowerInvariant();
+            // If /s or -s, run screensaver
             if (arg0 == "/s" || arg0 == "-s")
             {
                 RunScreensaver();
@@ -32,17 +40,20 @@ namespace TerminalSelfWriter
             else if (arg0.StartsWith("/p") || arg0.StartsWith("-p"))
             {
                 IntPtr previewHwnd = IntPtr.Zero;
+                // If argument contains ':', try to parse preview HWND
                 if (arg0.Contains(":"))
                 {
                     var parts = arg0.Split(':');
                     if (parts.Length == 2 && long.TryParse(parts[1], out long h))
                         previewHwnd = new IntPtr(h);
                 }
+                // If second argument is a valid HWND, use it for preview
                 else if (args.Length > 1 && long.TryParse(args[1], out long h))
                 {
                     previewHwnd = new IntPtr(h);
                 }
 
+                // If a valid preview HWND was found, run in preview mode
                 if (previewHwnd != IntPtr.Zero)
                     Application.Run(new PreviewContext(previewHwnd));
             }
@@ -50,21 +61,25 @@ namespace TerminalSelfWriter
             {
                 // Support "/c", "/c <HWND>", and "/c:<HWND>" so the Settings button works in Screen Saver Settings
                 IntPtr owner = IntPtr.Zero;
+                // If argument contains ':', try to parse owner HWND for config dialog
                 if (arg0.Contains(":"))
                 {
                     var parts = arg0.Split(':');
                     if (parts.Length == 2 && long.TryParse(parts[1], out long h)) owner = new IntPtr(h);
                 }
+                // If second argument is a valid HWND, use it for config dialog
                 else if (args.Length > 1 && long.TryParse(args[1], out long h))
                 {
                     owner = new IntPtr(h);
                 }
 
                 IWin32Window? parent = owner != IntPtr.Zero ? new HwndWrapper(owner) : null;
+                // If no parent HWND, show config dialog without parent
                 if (parent is null)
                 {
                     using (var config = new ConfigForm(parent))
                     {
+                        // If user clicks OK, save config options
                         if (config.ShowDialog(parent) == DialogResult.OK)
                         {
                             TerminalForm.CustomMessage = config.MessageText;
@@ -76,6 +91,7 @@ namespace TerminalSelfWriter
                 {
                     using (var config = new ConfigForm(parent))
                     {
+                        // If user clicks OK, save config options
                         if (config.ShowDialog(parent) == DialogResult.OK)
                         {
                             TerminalForm.CustomMessage = config.MessageText;
@@ -91,8 +107,12 @@ namespace TerminalSelfWriter
         }
 
         private static void RunScreensaver()
+    /// <summary>
+    /// Launches the screensaver on all screens.
+    /// </summary>
         {
             var forms = new Form[Screen.AllScreens.Length];
+            // For each screen, create a TerminalForm
             for (int i = 0; i < Screen.AllScreens.Length; i++)
             {
                 var scr = Screen.AllScreens[i];
@@ -103,11 +123,18 @@ namespace TerminalSelfWriter
     }
 
     internal sealed class MultiFormContext : ApplicationContext
+    /// <summary>
+    /// Manages multiple forms for multi-monitor screensaver mode.
+    /// </summary>
     {
         private int _openForms;
         public MultiFormContext(params Form[] forms)
+    /// <summary>
+    /// Initializes context and tracks open forms.
+    /// </summary>
         {
             _openForms = forms.Length;
+            // Show each form and track when closed
             foreach (var f in forms)
             {
                 f.FormClosed += (_, __) => { if (Interlocked.Decrement(ref _openForms) == 0) ExitThread(); };
@@ -117,24 +144,43 @@ namespace TerminalSelfWriter
     }
 
     internal sealed class PreviewContext : ApplicationContext
+    /// <summary>
+    /// Handles preview mode for screensaver settings dialog.
+    /// </summary>
     {
         public PreviewContext(IntPtr previewHwnd)
+    /// <summary>
+    /// Initializes preview form embedded in settings dialog.
+    /// </summary>
         {
             var f = new TerminalForm(Rectangle.Empty, previewMode: true, previewParent: previewHwnd);
+            // Exit thread when preview form is closed
             f.FormClosed += (_, __) => ExitThread();
             f.Show();
         }
     }
 
     internal sealed class HwndWrapper : IWin32Window
+    /// <summary>
+    /// Simple wrapper for HWND to use as IWin32Window.
+    /// </summary>
     {
         public IntPtr Handle { get; }
         public HwndWrapper(IntPtr h) { Handle = h; }
+    /// <summary>
+    /// Constructor for HWND wrapper.
+    /// </summary>
     }
 
     internal enum Phase { Typing, Message }
+    /// <summary>
+    /// Screensaver phase: Typing source or showing message.
+    /// </summary>
 
     internal sealed class ConfigForm : Form
+    /// <summary>
+    /// Configuration dialog for end message and font size.
+    /// </summary>
 {
     private readonly TextBox _textBox;
     private readonly NumericUpDown _fontSizeBox;
@@ -155,6 +201,7 @@ namespace TerminalSelfWriter
         _textBox = new TextBox { Location = new Point(16, 40), Width = 350, Text = TerminalForm.CustomMessage ?? "I'm a software and I build myself" };
 
         var labelFont = new Label { Text = "Font size:", Location = new Point(16, 80), AutoSize = true };
+    // Use previous font size if set, otherwise default to 32
         _fontSizeBox = new NumericUpDown { Location = new Point(100, 78), Width = 80, Minimum = 8, Maximum = 72, Value = TerminalForm.CustomFontSize > 0 ? (decimal)TerminalForm.CustomFontSize : 32 };
 
         _okButton = new Button { Text = "OK", Location = new Point(290, 130), DialogResult = DialogResult.OK };
@@ -168,6 +215,9 @@ namespace TerminalSelfWriter
     }
 }
     internal sealed class TerminalForm : Form
+    /// <summary>
+    /// Main screensaver window. Handles drawing, animation, and input.
+    /// </summary>
     {
         public static string? CustomMessage = null;
         // P/Invoke for preview embedding & style
@@ -197,6 +247,9 @@ namespace TerminalSelfWriter
         private bool _firstMove = true;
 
         public TerminalForm(Rectangle bounds, bool previewMode, IntPtr previewParent)
+    /// <summary>
+    /// Initializes the terminal form for a screen or preview.
+    /// </summary>
         {
             _preview = previewMode;
             _previewParent = previewParent;
@@ -208,6 +261,7 @@ namespace TerminalSelfWriter
             ShowInTaskbar = false;
             TopMost = !_preview;
 
+            // Set bounds if not in preview mode
             if (!_preview) Bounds = bounds;
 
             _source = LoadSelfSource();
@@ -221,8 +275,12 @@ namespace TerminalSelfWriter
         }
 
         protected override void OnHandleCreated(EventArgs e)
+    /// <summary>
+    /// Handles embedding in preview parent window.
+    /// </summary>
         {
             base.OnHandleCreated(e);
+            // If in preview mode and parent HWND is valid, embed form
             if (_preview && _previewParent != IntPtr.Zero)
             {
                 SetParent(Handle, _previewParent);
@@ -237,8 +295,12 @@ namespace TerminalSelfWriter
         }
 
         protected override void OnShown(EventArgs e)
+    /// <summary>
+    /// Starts animation and hides cursor.
+    /// </summary>
         {
             base.OnShown(e);
+            // Hide cursor unless in preview mode
             if (!_preview) Cursor.Hide();
             ResetCycle();
             _sw.Restart();
@@ -246,9 +308,13 @@ namespace TerminalSelfWriter
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
+    /// <summary>
+    /// Stops animation and restores cursor.
+    /// </summary>
         {
             _timer.Stop();
             _sw.Stop();
+            // Restore cursor unless in preview mode
             if (!_preview) Cursor.Show();
             base.OnFormClosed(e);
         }
@@ -256,6 +322,9 @@ namespace TerminalSelfWriter
         private string Prompt => "C:>"; // classic DOS‑style prompt
 
         private void ResetCycle()
+    /// <summary>
+    /// Resets animation state for a new cycle.
+    /// </summary>
         {
             _phase = Phase.Typing;
             _srcIndex = 0;
@@ -264,10 +333,14 @@ namespace TerminalSelfWriter
         }
 
         private void OnTick(object? sender, EventArgs e)
+    /// <summary>
+    /// Animation timer tick: advances typing and message phases.
+    /// </summary>
         {
             double dt = _sw.Elapsed.TotalSeconds;
             _sw.Restart();
 
+            // If in typing phase, animate typing effect
             if (_phase == Phase.Typing)
             {
                 // Typing speed: random chars/sec in interval (slower in preview)
@@ -282,15 +355,18 @@ namespace TerminalSelfWriter
                     _srcIndex++;
                     _typeAccum -= charInterval;
                 }
+                // If all source has been typed, switch to message phase
                 if (_srcIndex >= _source.Length)
                 {
                     _phase = Phase.Message;
                     _messageTime = 0.0;
                 }
             }
+            // If in message phase, show message for a while then restart
             else if (_phase == Phase.Message)
             {
                 _messageTime += dt;
+                // If message has been shown for 10 seconds, cycle palette and restart
                 if (_messageTime >= 10.0) // show for 10 seconds, then restart with next palette
                 {
                     _paletteIndex = (_paletteIndex + 1) % 4;
@@ -302,6 +378,9 @@ namespace TerminalSelfWriter
         }
 
         protected override void OnPaint(PaintEventArgs e)
+    /// <summary>
+    /// Draws the terminal window, including scrolling text and end message.
+    /// </summary>
         {
             base.OnPaint(e);
             var g = e.Graphics;
@@ -326,6 +405,7 @@ namespace TerminalSelfWriter
             
             using var termFont = new Font("Consolas", baseSize, FontStyle.Regular, GraphicsUnit.Point);
 
+            // If in typing phase, draw scrolling source code
             if (_phase == Phase.Typing)
             {
                 string typed = _source.Substring(0, Math.Min(_srcIndex, _source.Length));
@@ -340,6 +420,7 @@ namespace TerminalSelfWriter
                 var wrappedLines = new System.Collections.Generic.List<string>();
                 foreach (var line in lines)
                 {
+                    // If line fits, add as is
                     if (line.Length <= charsPerLine)
                         wrappedLines.Add(line);
                     else
@@ -354,6 +435,7 @@ namespace TerminalSelfWriter
                     }
                 }
                 // Only show the last maxLines
+                // If too many lines, keep only the last visible ones
                 if (wrappedLines.Count > maxLines)
                     wrappedLines = wrappedLines.GetRange(wrappedLines.Count - maxLines, maxLines);
                 string visibleText = string.Join("\n", wrappedLines);
@@ -362,6 +444,7 @@ namespace TerminalSelfWriter
                 TextRenderer.DrawText(g, visibleText, termFont, rect, textColor,
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
             }
+            // If in message phase, draw the end message
             else // Message phase
             {
                 string message = CustomMessage ?? "I'm a software and I build myself";
@@ -373,8 +456,13 @@ namespace TerminalSelfWriter
         }
 
         private void OnMouseMoveExit(object? sender, MouseEventArgs e)
+    /// <summary>
+    /// Closes the screensaver if mouse is moved (exit on user activity).
+    /// </summary>
         {
+            // Ignore mouse movement in preview mode
             if (_preview) return;
+            // Ignore the very first mouse move event
             if (_firstMove)
             {
                 _firstMove = false;
@@ -383,15 +471,23 @@ namespace TerminalSelfWriter
             }
             var dx = e.X - _lastMouse.X;
             var dy = e.Y - _lastMouse.Y;
+            // If mouse moved enough, close screensaver
             if (dx * dx + dy * dy > 4) Close();
         }
 
         private void CloseIfNotPreview()
+    /// <summary>
+    /// Closes the form unless in preview mode.
+    /// </summary>
         {
+            // Close form unless in preview mode
             if (!_preview) Close();
         }
 
         private static string LoadSelfSource()
+    /// <summary>
+    /// Loads the embedded source code for display in the terminal.
+    /// </summary>
         {
             try
             {
@@ -401,6 +497,7 @@ namespace TerminalSelfWriter
                               .FirstOrDefault(n => n.EndsWith("SelfSource.cs", StringComparison.OrdinalIgnoreCase))
                            ?? asm.GetManifestResourceNames()
                               .FirstOrDefault(n => n.EndsWith("Program.cs", StringComparison.OrdinalIgnoreCase));
+                // If no embedded source found, return error message
                 if (name == null) return "// Unable to locate embedded source.\n";
                 using var s = asm.GetManifestResourceStream(name)!;
                 using var r = new System.IO.StreamReader(s);
