@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>TerminalSelfWriter</AssemblyName>
+    <RootNamespace>TerminalSelfWriter</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Optional: publish as single-file self-contained for a one-EXE screensaver -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- Embed the program's own source as a manifest resource so it can display itself -->
+  <ItemGroup>
+    <EmbeddedResource Include="Program.cs" LogicalName="SelfSource.cs" />
+  </ItemGroup>
+</Project>
