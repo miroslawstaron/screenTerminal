@@ -31,7 +31,7 @@ static const WORD logo_resources[] = {
     IDR_AI_ENGINEERING_LAB, IDR_AGENTIC_AI, IDR_PAPERZONE, IDR_METRICZONE
 };
 
-enum { TYPING_TIMER = 1, MESSAGE_TIMER = 2, TYPING_INTERVAL = 16 };
+enum { TYPING_TIMER = 1, MESSAGE_TIMER = 2, TYPING_INTERVAL = 32, PREVIEW_TYPING_INTERVAL = 50 };
 
 typedef struct {
     HINSTANCE instance;
@@ -120,7 +120,8 @@ static bool start_typing(HWND window, Animation *animation)
     animation->pending_chars = 0;
     animation->cycle_start = animation->previous_tick = GetTickCount64();
     InvalidateRect(window, NULL, FALSE);
-    return SetTimer(window, TYPING_TIMER, TYPING_INTERVAL, NULL) != 0;
+    UINT interval = animation->saver->parent ? PREVIEW_TYPING_INTERVAL : TYPING_INTERVAL;
+    return SetTimer(window, TYPING_TIMER, interval, NULL) != 0;
 }
 
 static void choose_logo(Animation *animation)
@@ -173,7 +174,7 @@ static void advance_typing(HWND window, Animation *animation)
             PostQuitMessage(1);
         InvalidateRect(window, NULL, FALSE);
     } else if (animation->typed_length != last_length) {
-        InvalidateRect(window, NULL, FALSE);
+        invalidate_typing(window, animation->renderer, last_length, animation->typed_length);
     }
 }
 

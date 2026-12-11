@@ -37,6 +37,7 @@ typedef struct {
 typedef struct Renderer Renderer;
 Renderer *create_renderer(void);
 void destroy_renderer(Renderer *renderer);
+void invalidate_typing(HWND window, const Renderer *renderer, int previous_length, int typed_length);
 void paint_terminal(HWND window, Renderer *renderer, const wchar_t *source, int source_length,
                     int typed_length, bool preview, COLORREF color);
 void paint_message(HWND window, Renderer *renderer, Artwork *artwork, HINSTANCE instance, WORD resource_id,

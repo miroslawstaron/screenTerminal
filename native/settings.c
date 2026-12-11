@@ -105,15 +105,8 @@ void load_settings(Settings *settings)
         SUCCEEDED(factory->lpVtbl->TryParse(factory, text, &object, &parsed)) && parsed) {
         HSTRING key = make_string(L"Message");
         HSTRING message = NULL;
-        if (key && SUCCEEDED(object->lpVtbl->GetNamedString(object, key, &message))) {
-            UINT32 length;
-            const wchar_t *value = WindowsGetStringRawBuffer(message, &length);
-            settings->message = malloc(((size_t)length + 1) * sizeof(*settings->message));
-            if (settings->message) {
-                memcpy(settings->message, value, length * sizeof(*value));
-                settings->message[length] = L'\0';
-            }
-        }
+        if (key && SUCCEEDED(object->lpVtbl->GetNamedString(object, key, &message)))
+            settings->message = _wcsdup(WindowsGetStringRawBuffer(message, NULL));
         WindowsDeleteString(message);
         WindowsDeleteString(key);
         settings->font_size = get_number(object, L"FontSize", MIN_FONT_SIZE, MAX_FONT_SIZE, 32);
@@ -194,9 +187,8 @@ static bool save_settings(const Settings *settings)
     return saved;
 }
 
-static void init_number(HWND dialog, int edit, int spin, int min, int max, int value)
+static void init_number(HWND dialog, int spin, int min, int max, int value)
 {
-    SendDlgItemMessageW(dialog, spin, UDM_SETBUDDY, (WPARAM)GetDlgItem(dialog, edit), 0);
     SendDlgItemMessageW(dialog, spin, UDM_SETRANGE32, (WPARAM)min, max);
     SendDlgItemMessageW(dialog, spin, UDM_SETPOS32, 0, value);
 }
@@ -240,9 +232,9 @@ static INT_PTR CALLBACK settings_dialog(HWND dialog, UINT message, WPARAM wparam
     if (message == WM_INITDIALOG) {
         const Settings *settings = (const Settings *)lparam;
         SetDlgItemTextW(dialog, IDC_MESSAGE, settings_message(settings));
-        init_number(dialog, IDC_FONT_SIZE, IDC_FONT_SPIN, MIN_FONT_SIZE, MAX_FONT_SIZE, settings->font_size);
-        init_number(dialog, IDC_TYPING_DURATION, IDC_TYPING_SPIN, 0, MAX_TYPING_DURATION, settings->typing_duration);
-        init_number(dialog, IDC_MESSAGE_DURATION, IDC_MESSAGE_SPIN, MIN_MESSAGE_DURATION, MAX_MESSAGE_DURATION, settings->message_duration);
+        init_number(dialog, IDC_FONT_SPIN, MIN_FONT_SIZE, MAX_FONT_SIZE, settings->font_size);
+        init_number(dialog, IDC_TYPING_SPIN, 0, MAX_TYPING_DURATION, settings->typing_duration);
+        init_number(dialog, IDC_MESSAGE_SPIN, MIN_MESSAGE_DURATION, MAX_MESSAGE_DURATION, settings->message_duration);
         return TRUE;
     }
     if (message == WM_COMMAND) {

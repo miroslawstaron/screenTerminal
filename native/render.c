@@ -24,6 +24,7 @@ struct Renderer {
     int line_count;
     int line_height;
     int wrap_width;
+    RECT viewport;
 };
 
 typedef struct {
@@ -85,7 +86,7 @@ static bool begin_frame(HWND window, Renderer *renderer, Frame *frame, COLORREF 
         return false;
     }
     frame->drawing = prepare_buffer(renderer, target, frame->area.right, frame->area.bottom);
-    FillRect(frame->drawing, &frame->area, GetStockObject(BLACK_BRUSH));
+    FillRect(frame->drawing, &frame->paint.rcPaint, GetStockObject(BLACK_BRUSH));
     SetBkMode(frame->drawing, TRANSPARENT);
     SetTextColor(frame->drawing, color);
     return true;
@@ -146,7 +147,7 @@ static bool wrap_source(Renderer *renderer, HDC dc, int width, const wchar_t *so
     return true;
 }
 
-static void draw_visible_text(Renderer *renderer, HDC dc, RECT viewport, int typed_length)
+static int last_typed_line(const Renderer *renderer, int typed_length)
 {
     int first = 0, limit = renderer->line_count;
     while (first + 1 < limit) {
@@ -157,11 +158,54 @@ static void draw_visible_text(Renderer *renderer, HDC dc, RECT viewport, int typ
             limit = middle;
     }
 
-    int visible_lines = max(1, (viewport.bottom - viewport.top) / renderer->line_height);
-    Line top = renderer->lines[max(0, first - visible_lines + 1)];
-    Line bottom = renderer->lines[first];
-    int end = bottom.display_start + typed_length - bottom.source_start;
-    DrawTextW(dc, renderer->wrapped + top.display_start, end - top.display_start, &viewport, DT_NOPREFIX);
+    return first;
+}
+
+static int first_visible_line(const Renderer *renderer, int last_line)
+{
+    int height = renderer->viewport.bottom - renderer->viewport.top;
+    int visible_lines = max(1, height / renderer->line_height);
+    return max(0, last_line - visible_lines + 1);
+}
+
+void invalidate_typing(HWND window, const Renderer *renderer, int previous_length, int typed_length)
+{
+    if (!renderer->wrap_width) {
+        InvalidateRect(window, NULL, FALSE);
+        return;
+    }
+
+    int previous_line = last_typed_line(renderer, previous_length);
+    int last_line = last_typed_line(renderer, typed_length);
+    int first_line = first_visible_line(renderer, last_line);
+    RECT dirty = renderer->viewport;
+    // Scrolling moves every visible row. Otherwise only the newly typed rows change.
+    if (first_line == first_visible_line(renderer, previous_line)) {
+        dirty.top += (previous_line - first_line) * renderer->line_height;
+        dirty.bottom = min(dirty.bottom, renderer->viewport.top + (last_line - first_line + 1) * renderer->line_height);
+    }
+    InvalidateRect(window, &dirty, FALSE);
+}
+
+static void draw_visible_text(const Renderer *renderer, HDC dc, const RECT *dirty, int typed_length)
+{
+    RECT viewport = renderer->viewport, clip;
+    if (!IntersectRect(&clip, &viewport, dirty))
+        return;
+
+    int last_line = last_typed_line(renderer, typed_length);
+    int first_line = first_visible_line(renderer, last_line);
+    int start_line = first_line + (clip.top - viewport.top) / renderer->line_height;
+    int end_line = min(last_line, first_line + (clip.bottom - viewport.top - 1) / renderer->line_height);
+    if (start_line > end_line)
+        return;
+
+    int start = renderer->lines[start_line].display_start;
+    Line last = renderer->lines[last_line];
+    int end = end_line == last_line ? last.display_start + typed_length - last.source_start
+                                    : renderer->lines[end_line + 1].display_start - 1;
+    viewport.top += (start_line - first_line) * renderer->line_height;
+    DrawTextW(dc, renderer->wrapped + start, end - start, &viewport, DT_NOPREFIX);
 }
 
 void paint_terminal(HWND window, Renderer *renderer, const wchar_t *source, int source_length,
@@ -184,12 +228,14 @@ void paint_terminal(HWND window, Renderer *renderer, const wchar_t *source, int 
     }
 
     int margin = max(1, MulDiv(10, (int)dpi, 96));
-    RECT viewport = {margin, margin, max(margin + 1, frame.area.right - margin),
-                     max(margin + 1, frame.area.bottom - margin)};
-    int width = viewport.right - viewport.left;
+    renderer->viewport = (RECT){margin, margin, max(margin + 1, frame.area.right - margin),
+                                max(margin + 1, frame.area.bottom - margin)};
+    int width = renderer->viewport.right - renderer->viewport.left;
     HGDIOBJ previous = SelectObject(frame.drawing, renderer->terminal_font ? renderer->terminal_font : GetStockObject(ANSI_FIXED_FONT));
     if (renderer->wrap_width == width || wrap_source(renderer, frame.drawing, width, source, source_length))
-        draw_visible_text(renderer, frame.drawing, viewport, typed_length);
+        draw_visible_text(renderer, frame.drawing, &frame.paint.rcPaint, typed_length);
+    else
+        renderer->wrap_width = 0;
     SelectObject(frame.drawing, previous);
     end_frame(window, &frame);
 }
@@ -207,7 +253,7 @@ static void load_artwork(Artwork *art, HINSTANCE instance, WORD resource_id)
     IWICStream *stream = NULL;
     IWICBitmapDecoder *decoder = NULL;
     IWICBitmapFrameDecode *frame = NULL;
-    IWICFormatConverter *converter = NULL;
+    IWICBitmapSource *converted = NULL;
     UINT width, height;
     if (SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER,
                                    &IID_IWICImagingFactory, (void **)&factory)) &&
@@ -215,10 +261,8 @@ static void load_artwork(Artwork *art, HINSTANCE instance, WORD resource_id)
         SUCCEEDED(IWICStream_InitializeFromMemory(stream, bytes, SizeofResource(instance, resource))) &&
         SUCCEEDED(IWICImagingFactory_CreateDecoderFromStream(factory, (IStream *)stream, NULL, WICDecodeMetadataCacheOnDemand, &decoder)) &&
         SUCCEEDED(IWICBitmapDecoder_GetFrame(decoder, 0, &frame)) &&
-        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(factory, &converter)) &&
-        SUCCEEDED(IWICFormatConverter_Initialize(converter, (IWICBitmapSource *)frame, &GUID_WICPixelFormat32bppPBGRA,
-                                                WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(IWICFormatConverter_GetSize(converter, &width, &height)) &&
+        SUCCEEDED(WICConvertBitmapSource(&GUID_WICPixelFormat32bppPBGRA, (IWICBitmapSource *)frame, &converted)) &&
+        SUCCEEDED(IWICBitmapSource_GetSize(converted, &width, &height)) &&
         width > 0 && width <= INT_MAX / 4 && height > 0 && height <= UINT_MAX / (width * 4)) {
         BITMAPINFO info = {0};
         info.bmiHeader.biSize = sizeof(info.bmiHeader);
@@ -229,7 +273,7 @@ static void load_artwork(Artwork *art, HINSTANCE instance, WORD resource_id)
         info.bmiHeader.biCompression = BI_RGB;
         void *pixels = NULL;
         HBITMAP bitmap = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
-        if (bitmap && SUCCEEDED(IWICFormatConverter_CopyPixels(converter, NULL, width * 4, width * height * 4, pixels))) {
+        if (bitmap && SUCCEEDED(IWICBitmapSource_CopyPixels(converted, NULL, width * 4, width * height * 4, pixels))) {
             art->bitmap = bitmap;
             art->width = (int)width;
             art->height = (int)height;
@@ -237,7 +281,7 @@ static void load_artwork(Artwork *art, HINSTANCE instance, WORD resource_id)
             DeleteObject(bitmap);
         }
     }
-    if (converter) IWICFormatConverter_Release(converter);
+    if (converted) IWICBitmapSource_Release(converted);
     if (frame) IWICBitmapFrameDecode_Release(frame);
     if (decoder) IWICBitmapDecoder_Release(decoder);
     if (stream) IWICStream_Release(stream);
