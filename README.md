@@ -6,10 +6,23 @@ This is a Windows screensaver that simulates a terminal writing out its own sour
 - Displays its own source code in a terminal-like window
 - Scrolls text so the last line is always visible
 - Typing speed is randomized for realism
-- Configurable end message and font size via the settings dialog
+- Configurable end message, font size, typing duration, and message duration
 - Supports multi-monitor setups
 
-## How to Compile
+## Code layout
+
+| Area | Files |
+| --- | --- |
+| Native C entry point, preview, animation, and logo shuffle | [`native/terminal.c`](native/terminal.c) |
+| Native C text layout, painting, and PNG decoding | [`native/render.c`](native/render.c) |
+| Native C settings dialog and persistence | [`native/settings.c`](native/settings.c) and [`native/terminal.rc`](native/terminal.rc) |
+| Native C build and Windows manifest | [`native/CMakeLists.txt`](native/CMakeLists.txt) and [`native/app.manifest`](native/app.manifest) |
+| C# WinForms implementation and build | [`Program.cs`](Program.cs) and [`terminal.csproj`](terminal.csproj) |
+| Embedded logos | [`assets/`](assets/) |
+
+Both versions use `%LOCALAPPDATA%\TerminalSelfWriter\settings.json` for per-user settings.
+
+## Build the C# version
 
 1. **Requirements:**
    - .NET 9.0 SDK or newer
@@ -39,6 +52,17 @@ This is a Windows screensaver that simulates a terminal writing out its own sour
 - `/s` or `-s`: Start screensaver
 - `/c` or `-c`: Open configuration dialog
 - `/p:<HWND>`: Preview mode (used by Windows)
+
+## Build the native C version
+
+Build the native screensaver on Windows with CMake, Ninja, Visual Studio 2022, and the Windows SDK. Run these commands from the **x64 Native Tools Command Prompt for VS 2022**.
+
+```powershell
+cmake -S native -B bin/native-ninja -G "Ninja Multi-Config"
+cmake --build bin/native-ninja --config Release
+```
+
+The installable executable is `bin/native-ninja/Release/M's terminal.scr`. It displays its embedded C source. The four logos appear once per shuffled round, with a different logo on each consecutive end message. Right-click the file in Explorer and choose **Install**, or run it with `/c` to configure it and `/s` to test it.
 
 ## License
 MIT License
