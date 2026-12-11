@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="M's terminal"
+           Manufacturer="Miroslaw Staron"
+           Version="1.0.0"
+           Language="1033"
+           Scope="perMachine"
+           Compressed="yes"
+           ProductCode="{58CABC0A-A4FF-48ED-A392-17465F3E3E0F}"
+           UpgradeCode="{2C6FF662-535D-427B-8DEE-80CE8DDFAE90}">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of M's terminal is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/miroslawstaron/screenTerminal" />
+
+    <StandardDirectory Id="System64Folder">
+      <Component Id="ScreenSaver" Guid="{B5894FF2-BD6A-4B10-B355-A7E32FE3CB80}" Bitness="always64">
+        <File Id="ScreenSaverBinary" Source="$(var.ScreenSaverPath)" Name="M's terminal.scr" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="M's terminal">
+      <ComponentRef Id="ScreenSaver" />
+    </Feature>
+  </Package>
+</Wix>

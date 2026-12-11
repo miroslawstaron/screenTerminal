@@ -64,5 +64,9 @@ cmake --build bin/native-ninja --config Release
 
 The installable executable is `bin/native-ninja/Release/M's terminal.scr`. It displays its embedded C source. The four logos appear once per shuffled round, with a different logo on each consecutive end message. Right-click the file in Explorer and choose **Install**, or run it with `/c` to configure it and `/s` to test it.
 
+## WinGet packaging
+
+The [packaging guide](packaging/README.md) covers the x64 MSI and the WinGet manifests for `MiroslawStaron.MsTerminal`.
+
 ## License
 MIT License
