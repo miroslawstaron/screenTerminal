@@ -5,7 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>TerminalSelfWriter</AssemblyName>
+    <AssemblyName>M's terminal</AssemblyName>
     <RootNamespace>TerminalSelfWriter</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Optional: publish as single-file self-contained for a one-EXE screensaver -->
@@ -16,8 +16,9 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
-  <!-- Embed the program's own source as a manifest resource so it can display itself -->
+  <!-- Bundle the source and end-message artwork with the screensaver. -->
   <ItemGroup>
     <EmbeddedResource Include="Program.cs" LogicalName="SelfSource.cs" />
+    <EmbeddedResource Include="assets/ai-engineering-lab.png" LogicalName="MessageArtwork.png" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-# TerminalSelfWriter Screensaver
+# M's terminal screensaver
 
 This is a Windows screensaver that simulates a terminal writing out its own source code, then displays a configurable message. The text scrolls up as it fills the screen, and the typing speed is randomized for a natural effect.
 
@@ -22,10 +22,10 @@ This is a Windows screensaver that simulates a terminal writing out its own sour
      dotnet publish terminal.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:PublishTrimmed=false
      ```
    - The compiled screensaver will be in:
-     `bin/Release/net9.0-windows/win-x64/`
+     `bin/Release/net9.0-windows/win-x64/publish/M's terminal.exe`
 
 3. **Install as Screensaver:**
-   - Rename the published `.exe` to `.scr` (e.g., `TerminalSelfWriter.scr`)
+   - Rename the published executable to `M's terminal.scr`
    - Move it to `C:\Windows\System32` or any folder
    - Right-click and choose "Install" or select it in Windows screensaver settings
 
