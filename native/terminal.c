@@ -60,7 +60,6 @@ typedef struct {
     size_t logo_order[ARRAYSIZE(logo_resources)];
     size_t next_logo;
     size_t logo_index;
-    bool message_visible;
 } Animation;
 
 static Saver *preview_saver;
@@ -116,7 +115,6 @@ static void build_rotation(Saver *saver)
 static bool start_typing(HWND window, Animation *animation)
 {
     animation->typed_length = PROMPT_LENGTH;
-    animation->message_visible = false;
     animation->pending_chars = 0;
     animation->cycle_start = animation->previous_tick = GetTickCount64();
     InvalidateRect(window, NULL, FALSE);
@@ -168,7 +166,6 @@ static void advance_typing(HWND window, Animation *animation)
 
     if (animation->typed_length == saver->source_length) {
         choose_logo(animation);
-        animation->message_visible = true;
         KillTimer(window, TYPING_TIMER);
         if (!SetTimer(window, MESSAGE_TIMER, (UINT)saver->settings.message_duration * 1000, NULL))
             PostQuitMessage(1);
@@ -202,8 +199,7 @@ static LRESULT CALLBACK saver_window(HWND window, UINT message, WPARAM wparam, L
             return FALSE;
         }
         animation->saver = create->lpCreateParams;
-        animation->next_logo = ARRAYSIZE(logo_resources);
-        animation->logo_index = ARRAYSIZE(logo_resources);
+        animation->next_logo = animation->logo_index = ARRAYSIZE(logo_resources);
         SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)animation);
         ++animation->saver->windows;
         return TRUE;
@@ -213,13 +209,14 @@ static LRESULT CALLBACK saver_window(HWND window, UINT message, WPARAM wparam, L
 
     Saver *saver = animation->saver;
     bool preview = saver->parent != NULL;
+    bool message_visible = animation->typed_length == saver->source_length;
     switch (message) {
     case WM_CREATE:
         return start_typing(window, animation) ? 0 : -1;
     case WM_TIMER:
-        if (wparam == TYPING_TIMER && !animation->message_visible) {
+        if (wparam == TYPING_TIMER && !message_visible) {
             advance_typing(window, animation);
-        } else if (wparam == MESSAGE_TIMER && animation->message_visible) {
+        } else if (wparam == MESSAGE_TIMER && message_visible) {
             KillTimer(window, MESSAGE_TIMER);
             animation->color_index = (animation->color_index + 1) % ARRAYSIZE(palette);
             animation->message_index = (animation->message_index + 1) % saver->message_count;
@@ -227,10 +224,9 @@ static LRESULT CALLBACK saver_window(HWND window, UINT message, WPARAM wparam, L
                 PostQuitMessage(1);
         }
         return 0;
-    case WM_ERASEBKGND:
-        return 1;
+    case WM_ERASEBKGND: return 1;
     case WM_PAINT:
-        if (animation->message_visible) {
+        if (message_visible) {
             size_t logo = animation->logo_index;
             paint_message(window, animation->renderer, &saver->artwork[logo], saver->instance, logo_resources[logo],
                           saver->messages[animation->message_index], saver->settings.font_size,
@@ -254,16 +250,11 @@ static LRESULT CALLBACK saver_window(HWND window, UINT message, WPARAM wparam, L
             return TRUE;
         }
         break;
-    case WM_KEYDOWN:
-    case WM_SYSKEYDOWN:
-    case WM_LBUTTONDOWN:
-    case WM_RBUTTONDOWN:
-    case WM_MBUTTONDOWN:
-    case WM_XBUTTONDOWN:
-    case WM_MOUSEWHEEL:
-    case WM_MOUSEHWHEEL:
-        if (!preview)
-            PostQuitMessage(0);
+    case WM_KEYDOWN:     case WM_SYSKEYDOWN:
+    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN: case WM_XBUTTONDOWN:
+    case WM_MOUSEWHEEL:  case WM_MOUSEHWHEEL:
+        if (!preview) PostQuitMessage(0);
         return 0;
     case WM_MOUSEMOVE:
         if (!preview && saver->running && pointer_moved(saver))
