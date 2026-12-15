@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>  <!-- Declare the XML format and text encoding. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">  <!-- Use Apple's standard XML property list definition. -->
+<plist version="1.0">  <!-- Open the root property list element. -->
+<dict>  <!-- Store the bundle metadata as key-value pairs. -->
+    <key>CFBundleDevelopmentRegion</key>  <!-- Choose the language used when no localization applies. -->
+    <string>en</string>  <!-- Use English as the fallback language. -->
+    <key>CFBundleDisplayName</key>  <!-- Set the user-facing name shown in System Settings. -->
+    <string>M's terminal</string>  <!-- Display the product name with its apostrophe. -->
+    <key>CFBundleExecutable</key>  <!-- Tell macOS which file to load from Contents/MacOS. -->
+    <string>MsTerminal</string>  <!-- Use the name selected in the compiler command. -->
+    <key>CFBundleIdentifier</key>  <!-- Identify this bundle independently of its file name. -->
+    <string>com.miroslawstaron.msterminal.saver</string>  <!-- Use this identifier for the module and its preferences. -->
+    <key>CFBundleInfoDictionaryVersion</key>  <!-- Identify the version of the bundle metadata format. -->
+    <string>6.0</string>  <!-- Use Apple's standard format version for bundles. -->
+    <key>CFBundleName</key>  <!-- Provide the short name used by bundle tools. -->
+    <string>M's terminal</string>  <!-- Keep the short name in sync with the display name. -->
+    <key>CFBundlePackageType</key>  <!-- Specify how the system should classify the bundle. -->
+    <string>BNDL</string>  <!-- Identify the saver as a loadable plug-in bundle. -->
+    <key>CFBundleShortVersionString</key>  <!-- Set the version number shown to users. -->
+    <string>1.0.0</string>  <!-- Keep the public release number at 1.0.0. -->
+    <key>CFBundleVersion</key>  <!-- Identify the specific build of this bundle. -->
+    <string>4</string>  <!-- Use build 4 for the Matrix-style option. -->
+    <key>CFBundleSupportedPlatforms</key>  <!-- List the platforms for which the bundle was built. -->
+    <array>  <!-- Open the list of supported platforms. -->
+        <string>MacOSX</string>  <!-- Mark the bundle as a macOS product. -->
+    </array>  <!-- Close the supported platform list. -->
+    <key>LSMinimumSystemVersion</key>  <!-- Declare the oldest version of the system that can load it. -->
+    <string>11.0</string>  <!-- Match the compiler's minimum macOS target. -->
+    <key>NSPrincipalClass</key>  <!-- Identify the screen saver view class macOS should instantiate. -->
+    <string>TerminalSaverView</string>  <!-- Load the ScreenSaverView subclass implemented in Objective-C. -->
+    <key>ScreenSaverThumbnail</key>  <!-- Point the settings picker at the bundled thumbnail. -->
+    <string>thumbnail.png</string>  <!-- Use the PNG copy of the MetricZone logo. -->
+</dict>  <!-- Close the bundle metadata dictionary. -->
+</plist>  <!-- End the XML property list. -->

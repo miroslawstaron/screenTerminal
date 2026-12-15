@@ -1,6 +1,6 @@
 # M's terminal screensaver
 
-This is a Windows screensaver that simulates a terminal writing out its own source code, then displays a configurable message. The text scrolls up as it fills the screen, and the typing speed is randomized for a natural effect.
+This screensaver for Windows and macOS simulates a terminal writing out its own source code, then displays a configurable message. The text scrolls up as it fills the screen, and the typing speed is randomized for a natural effect.
 
 ## Features
 - Displays its own source code in a terminal-like window
@@ -18,9 +18,14 @@ This is a Windows screensaver that simulates a terminal writing out its own sour
 | Native C settings dialog and persistence | [`native/settings.c`](native/settings.c) and [`native/terminal.rc`](native/terminal.rc) |
 | Native C build and Windows manifest | [`native/CMakeLists.txt`](native/CMakeLists.txt) and [`native/app.manifest`](native/app.manifest) |
 | C# WinForms implementation and build | [`Program.cs`](Program.cs) and [`terminal.csproj`](terminal.csproj) |
+| macOS screen saver bundle | [`macos/`](macos/README.md) |
 | Embedded logos | [`assets/`](assets/) |
 
-Both versions use `%LOCALAPPDATA%\TerminalSelfWriter\settings.json` for per-user settings.
+Both Windows versions use `%LOCALAPPDATA%\TerminalSelfWriter\settings.json` for per-user settings.
+
+## Build the macOS version
+
+Run `sh macos/build.sh` to produce the universal `bin/macos/M's terminal.saver` bundle. See the [macOS guide](macos/README.md) for installation and configuration.
 
 ## Build the C# version
 
